@@ -25,6 +25,9 @@ PHPCS_FILES := $(FILES)
 # back to the committed phpstan.neon.dist.
 PHPSTAN_PATHS := $(FILES)
 
+# PHP-CS-Fixer config: a local .php-cs-fixer.php override wins over the committed .dist.
+PHP_CS_FIXER_CONFIG := $(if $(wildcard .php-cs-fixer.php),.php-cs-fixer.php,.php-cs-fixer.dist.php)
+
 # On a QUIET test run we still want the verdict, just not the per-test roll call.
 TEST_SUMMARY := grep -E '^[[:space:]]*(Tests|Duration):|^OK|^OK \(|^FAILURES!|^ERRORS!|^WARNINGS!|^No tests executed'
 
@@ -98,22 +101,23 @@ endif
 cs: lint
 
 # PHP-CS-Fixer carries a single rule - native functions/classes/constants are imported in the
-# file header rather than reached through a leading back-slash. It auto-discovers
-# .php-cs-fixer.php first and falls back to the committed .php-cs-fixer.dist.php.
+# file header rather than reached through a leading back-slash. --config is passed because
+# php-cs-fixer requires it for more than one path in FILES; PHP_CS_FIXER_CONFIG still picks
+# a local .php-cs-fixer.php over the committed .php-cs-fixer.dist.php.
 cs-fixer:
 ifeq ($(QUIET),1)
-	@out="$$($(EXEC) vendor/bin/php-cs-fixer fix --dry-run --show-progress=none $(FILES) 2>&1)" || { printf '%s\n' "$$out"; exit 1; }
+	@out="$$($(EXEC) vendor/bin/php-cs-fixer fix --config=$(PHP_CS_FIXER_CONFIG) --dry-run --show-progress=none $(FILES) 2>&1)" || { printf '%s\n' "$$out"; exit 1; }
 else
 	@echo "Checking global namespace imports (PHP-CS-Fixer, report-only)..."
-	@$(EXEC) vendor/bin/php-cs-fixer fix --dry-run --diff --show-progress=none $(FILES)
+	@$(EXEC) vendor/bin/php-cs-fixer fix --config=$(PHP_CS_FIXER_CONFIG) --dry-run --diff --show-progress=none $(FILES)
 endif
 
 cs-fixer-fix:
 ifeq ($(QUIET),1)
-	@out="$$($(EXEC) vendor/bin/php-cs-fixer fix --show-progress=none $(FILES) 2>&1)" || { printf '%s\n' "$$out"; exit 1; }
+	@out="$$($(EXEC) vendor/bin/php-cs-fixer fix --config=$(PHP_CS_FIXER_CONFIG) --show-progress=none $(FILES) 2>&1)" || { printf '%s\n' "$$out"; exit 1; }
 else
 	@echo "Applying PHP-CS-Fixer import fixes..."
-	@$(EXEC) vendor/bin/php-cs-fixer fix --show-progress=none $(FILES)
+	@$(EXEC) vendor/bin/php-cs-fixer fix --config=$(PHP_CS_FIXER_CONFIG) --show-progress=none $(FILES)
 endif
 
 analyse:
