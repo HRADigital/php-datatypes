@@ -13,9 +13,9 @@ declare(strict_types=1);
 namespace HraDigital\Datatypes\Fiscal;
 
 use HraDigital\Datatypes\Exceptions\Datatypes\InvalidNifException;
+use function in_array;
 use function preg_match;
 use function preg_replace;
-use function str_starts_with;
 
 /**
  * Portuguese tax number (NIF) datatype.
@@ -28,8 +28,12 @@ use function str_starts_with;
  */
 readonly class Nif
 {
-    /** Leading digits that identify a natural person (DL 14/2013, art. 4.º). */
-    private const NATURAL_PERSON_PREFIXES = ['1', '2', '3', '45'];
+    /**
+     * First digits of a natural person (DL 14/2013, art. 4.º, n.os 2-3). Every other accepted first
+     * digit is a legal person: 5, 6, 8, 9 (DL 129/98, art. 13.º, n.º 2; Portaria 487/80) and 7
+     * (DL 14/2013, art. 11.º, n.º 3 and art. 16.º, n.º 2). No text assigns 0, so it is refused.
+     */
+    private const NATURAL_PERSON_FIRST_DIGITS = ['1', '2', '3', '4'];
 
     private string $value;
 
@@ -37,7 +41,7 @@ readonly class Nif
     {
         $normalized = (string) preg_replace('/\s+/u', '', $value);
 
-        if (preg_match('/^[0-9]{9}$/', $normalized) !== 1 || !self::hasValidCheckDigit($normalized)) {
+        if (preg_match('/^[1-9][0-9]{8}$/', $normalized) !== 1 || !self::hasValidCheckDigit($normalized)) {
             throw InvalidNifException::withValue($value);
         }
 
@@ -47,7 +51,7 @@ readonly class Nif
     /**
      * Builds a new Nif instance from a primitive string. Whitespace is removed before validation.
      *
-     * @throws InvalidNifException When the value is not 9 digits or its check digit does not match.
+     * @throws InvalidNifException When the value is not 9 digits, starts with 0 or its check digit does not match.
      */
     public static function create(string $value): self
     {
@@ -66,13 +70,9 @@ readonly class Nif
 
     public function getType(): NifType
     {
-        foreach (self::NATURAL_PERSON_PREFIXES as $prefix) {
-            if (str_starts_with($this->value, $prefix)) {
-                return NifType::NATURAL_PERSON;
-            }
-        }
-
-        return NifType::LEGAL_PERSON;
+        return in_array($this->value[0], self::NATURAL_PERSON_FIRST_DIGITS, true)
+            ? NifType::NATURAL_PERSON
+            : NifType::LEGAL_PERSON;
     }
 
     /**

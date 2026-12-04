@@ -13,8 +13,7 @@ declare(strict_types=1);
 namespace HraDigital\Datatypes\Fiscal;
 
 /**
- * Kind of taxpayer a Portuguese NIF identifies, as set by its leading digits
- * (DL 14/2013, art. 4.º).
+ * Kind of taxpayer a Portuguese NIF identifies, as set by its first digit; see Nif.
  *
  * @package   HraDigital\Datatypes
  * @copyright HraDigital\Datatypes

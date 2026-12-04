@@ -64,9 +64,12 @@ class NifTest extends AbstractBaseTestCase
             'prefix 2'  => ['200000004', NifType::NATURAL_PERSON],
             'prefix 3'  => ['300000006', NifType::NATURAL_PERSON],
             'prefix 45' => ['450000001', NifType::NATURAL_PERSON],
-            'prefix 40' => ['400000008', NifType::LEGAL_PERSON],
+            'prefix 4'  => ['400000008', NifType::NATURAL_PERSON],
             'prefix 5'  => ['500000000', NifType::LEGAL_PERSON],
             'prefix 6'  => ['600000001', NifType::LEGAL_PERSON],
+            'prefix 7'  => ['700000003', NifType::LEGAL_PERSON],
+            'prefix 8'  => ['800000005', NifType::LEGAL_PERSON],
+            'prefix 9'  => ['900000007', NifType::LEGAL_PERSON],
         ];
     }
 
@@ -90,6 +93,7 @@ class NifTest extends AbstractBaseTestCase
             'letter'             => ['12345678A'],
             'dashes'             => ['123-456-789'],
             'non-ascii digit'    => ['12345678٩'],
+            'first digit 0'      => ['012345679'],
         ];
     }
 
