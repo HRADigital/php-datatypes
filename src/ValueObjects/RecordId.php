@@ -14,9 +14,7 @@ namespace HraDigital\Datatypes\ValueObjects;
 
 use HraDigital\Datatypes\Exceptions\Datatypes\InvalidUuidException;
 use InvalidArgumentException;
-use Ramsey\Uuid\Rfc4122\FieldsInterface as Rfc4122FieldsInterface;
-use Ramsey\Uuid\Uuid;
-use Ramsey\Uuid\UuidInterface;
+use Symfony\Component\Uid\UuidV7;
 use function bin2hex;
 use function strlen;
 
@@ -43,30 +41,29 @@ readonly class RecordId
 
     private string $bytes;
 
-    final private function __construct(UuidInterface $uuid)
+    final private function __construct(UuidV7 $uuid)
     {
-        $this->value = $uuid->toString();
-        $this->bytes = $uuid->getBytes();
+        $this->value = $uuid->toRfc4122();
+        $this->bytes = $uuid->toBinary();
     }
 
     public static function generate(): static
     {
-        return new static(Uuid::uuid7());
+        return new static(new UuidV7());
     }
 
     public static function fromString(string $value): static
     {
-        if (! Uuid::isValid($value)) {
+        // isValid() keeps the input to the 36-char form: fromString() alone also takes base-32, base-58 and binary.
+        if (! UuidV7::isValid($value)) {
             throw InvalidUuidException::withValue($value);
         }
 
         try {
-            $uuid = Uuid::fromString($value);
+            return new static(UuidV7::fromString($value));
         } catch (InvalidArgumentException $e) {
             throw InvalidUuidException::withValue($value, $e);
         }
-
-        return new static(self::assertV7($uuid, $value));
     }
 
     public static function fromBytes(string $bytes): static
@@ -78,12 +75,10 @@ readonly class RecordId
         }
 
         try {
-            $uuid = Uuid::fromBytes($bytes);
+            return new static(UuidV7::fromBinary($bytes));
         } catch (InvalidArgumentException $e) {
             throw InvalidUuidException::withValue($printable, $e);
         }
-
-        return new static(self::assertV7($uuid, $printable));
     }
 
     public function toBytes(): string
@@ -99,16 +94,5 @@ readonly class RecordId
     public function __toString(): string
     {
         return $this->value;
-    }
-
-    private static function assertV7(UuidInterface $uuid, string $printable): UuidInterface
-    {
-        $fields = $uuid->getFields();
-
-        if (! $fields instanceof Rfc4122FieldsInterface || $fields->getVersion() !== self::VERSION) {
-            throw InvalidUuidException::withValue($printable);
-        }
-
-        return $uuid;
     }
 }

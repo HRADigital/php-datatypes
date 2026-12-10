@@ -7,11 +7,14 @@ namespace HraDigital\Tests\Datatypes\Unit\ValueObjects;
 use HraDigital\Datatypes\Exceptions\Datatypes\InvalidUuidException;
 use HraDigital\Datatypes\ValueObjects\RecordId;
 use HraDigital\Tests\Datatypes\AbstractBaseTestCase;
-use Ramsey\Uuid\Rfc4122\FieldsInterface;
-use Ramsey\Uuid\Uuid;
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Uid\UuidV7;
 use function bin2hex;
+use function hex2bin;
 use function str_repeat;
+use function str_replace;
 use function strlen;
+use function strtolower;
 
 /**
  * RecordId Unit testing.
@@ -34,10 +37,8 @@ class RecordIdTest extends AbstractBaseTestCase
     public function testGeneratesValidV7Uuid(): void
     {
         $id = RecordId::generate();
-        $fields = Uuid::fromString((string) $id)->getFields();
 
-        $this->assertInstanceOf(FieldsInterface::class, $fields);
-        $this->assertSame(7, $fields->getVersion());
+        $this->assertInstanceOf(UuidV7::class, Uuid::fromString((string) $id));
     }
 
     public function testFromStringKeepsValidValueInLowerCase(): void
@@ -79,7 +80,7 @@ class RecordIdTest extends AbstractBaseTestCase
     {
         $this->expectException(InvalidUuidException::class);
 
-        RecordId::fromString(Uuid::uuid4()->toString());
+        RecordId::fromString(Uuid::v4()->toRfc4122());
     }
 
     public function testFromStringThrowsOnNilUuid(): void
@@ -103,6 +104,32 @@ class RecordIdTest extends AbstractBaseTestCase
         RecordId::fromString(self::WRONG_VARIANT);
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function nonCanonicalFormProvider(): array
+    {
+        $uuid = UuidV7::fromString(self::UUID);
+        $lower = strtolower(self::UUID);
+
+        return [
+            'base-58'    => [$uuid->toBase58()],
+            'base-32'    => [$uuid->toBase32()],
+            'binary'     => [$uuid->toBinary()],
+            'braces'     => ['{' . $lower . '}'],
+            'urn prefix' => ['urn:uuid:' . $lower],
+            'no hyphens' => [str_replace('-', '', $lower)],
+        ];
+    }
+
+    /** @dataProvider nonCanonicalFormProvider */
+    public function testFromStringThrowsOnNonCanonicalForm(string $value): void
+    {
+        $this->expectException(InvalidUuidException::class);
+
+        RecordId::fromString($value);
+    }
+
     public function testFromBytesRoundTripsToBytes(): void
     {
         $id = RecordId::generate();
@@ -116,7 +143,7 @@ class RecordIdTest extends AbstractBaseTestCase
         $bytes = $id->toBytes();
 
         $this->assertSame(RecordId::BYTES_LENGTH, strlen($bytes));
-        $this->assertSame(Uuid::fromString((string) $id)->getBytes(), $bytes);
+        $this->assertSame(Uuid::fromString((string) $id)->toBinary(), $bytes);
     }
 
     public function testFromBytesThrowsOnFifteenBytes(): void
@@ -137,14 +164,14 @@ class RecordIdTest extends AbstractBaseTestCase
     {
         $this->expectException(InvalidUuidException::class);
 
-        RecordId::fromBytes(Uuid::uuid4()->getBytes());
+        RecordId::fromBytes(Uuid::v4()->toBinary());
     }
 
     public function testFromBytesThrowsOnWrongVariant(): void
     {
         $this->expectException(InvalidUuidException::class);
 
-        RecordId::fromBytes(Uuid::fromString(self::WRONG_VARIANT)->getBytes());
+        RecordId::fromBytes(hex2bin(str_replace('-', '', self::WRONG_VARIANT)));
     }
 
     public function testFromBytesMessageCarriesTheHexForm(): void
