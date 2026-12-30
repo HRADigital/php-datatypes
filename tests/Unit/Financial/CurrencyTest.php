@@ -43,10 +43,14 @@ class CurrencyTest extends AbstractBaseTestCase
         $this->assertSame(0, Currency::JPY->minorUnits());
     }
 
-    public function testAllCasesHaveNonEmptyValues(): void
+    public function testAllCasesHaveAThreeLetterCode(): void
     {
         foreach (Currency::cases() as $case) {
-            $this->assertNotEmpty($case->value, sprintf('Case %s has empty value.', $case->name));
+            $this->assertMatchesRegularExpression(
+                '/^[A-Z]{3}$/',
+                $case->value,
+                sprintf('Case %s has no three-letter code.', $case->name)
+            );
         }
     }
 }
