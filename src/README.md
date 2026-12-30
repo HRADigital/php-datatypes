@@ -29,21 +29,35 @@ The package gives two competing date and time classes, with the same method set:
 | `DateTimeImmutable` | returns a NEW instance, and leaves this one untouched |
 | `DateTime` | changes THIS instance, and returns it |
 
-Neither class extends the other, and neither extends a native date class. Each one wraps a native
-`\DateTimeImmutable`. Both implement `DatetimeContract`: accept that type when a caller can hand in
-either class. `equals()`, `compare()`, `isBefore()`, `isAfter()` and `isBetween()` compare the
-instant only, so a `DateTime` and a `DateTimeImmutable` of the same instant are equal.
+`DateTimeImmutable` extends the native `\DateTimeImmutable`, and `DateTime` extends the native
+`\DateTime`. The two classes share no code. Accept the native `\DateTimeInterface` when a caller can
+hand in either class. `equals()`, `compare()`, `isBefore()`, `isAfter()` and `isBetween()` accept any
+`\DateTimeInterface`, and compare the instant only, so a `DateTime` and a `DateTimeImmutable` of the
+same instant are equal.
 
 Convert between the two with `DateTime::toImmutable()` and `DateTimeImmutable::toMutable()`.
 
 ### The native `\DateTimeInterface`
 
-PHP does not let a user class implement `\DateTimeInterface`. The wrappers are therefore NOT a
-`\DateTimeInterface`. When an API needs the native type (Doctrine, `IntlDateFormatter`, a framework):
+Both classes are a `\DateTimeInterface`, so an instance goes straight into an API that needs
+the native type (Doctrine, `IntlDateFormatter`, a framework):
 
 ```php
-$entity->setCreatedAt($datetime->toNative());            // a \DateTimeImmutable copy
+$entity->setCreatedAt($datetime);                        // it IS a \DateTimeInterface
+$native = $datetime->toNative();                         // a plain \DateTimeImmutable copy
 $datetime = DateTimeImmutable::fromNative($nativeValue); // accepts \DateTime and \DateTimeImmutable
+```
+
+`getTimezone()` and `diff()` are the inherited methods, so they return the native `\DateTimeZone` and
+`\DateInterval`.
+
+### Intervals
+
+`DateIntervalFactory` builds native `\DateInterval` instances. A negative value gives an inverted one:
+
+```php
+$datetime->add(DateIntervalFactory::fromHours(30));
+$datetime->add(DateIntervalFactory::fromDays(-4));
 ```
 
 ### Clock
@@ -62,8 +76,14 @@ where a caller cannot pass a clock in.
 
 ### Invalid values
 
-`fromString()` and `fromUnits()` throw `Exceptions\Datatypes\InvalidDatetimeException` for a value
-that is not a valid date and time, eg. `"2021-02-30"`.
+`fromString()`, `fromFormat()` and `fromUnits()` throw
+`Exceptions\Datatypes\InvalidDatetimeException` for a value that is not a valid date and time, eg.
+`"2021-02-30"`.
+
+`fromFormat()` takes a unit that is not in the format from `1970-01-01 00:00:00`, not from the system time.
+
+The constructor and the inherited methods (`createFromFormat()`, `setDate()`, `modify()`, ...) keep the
+native behaviour: they move such a date to 2 March, and read the system time, not `Clock`.
 
 ### Migration from `Datetime`
 
@@ -72,10 +92,25 @@ that is not a valid date and time, eg. `"2021-02-30"`.
 | `Datetime` | `DateTimeImmutable` |
 | `new Datetime($string)` | `DateTimeImmutable::fromString($string)` |
 | `Datetime::createFromMutable($native)` | `DateTimeImmutable::fromNative($native)` |
-| pass it where a `\DateTimeInterface` is expected | pass `$datetime->toNative()` |
-| `$a < $b`, `$a == $b` | `$a->isBefore($b)`, `$a->equals($b)` |
 | `fromUnits()` without timezone: default timezone | `fromUnits()` without timezone: `+00:00` |
 | an invalid string throws `\Exception` | an invalid string throws `InvalidDatetimeException` |
+
+### Migration from the wrapper classes
+
+| Before | After |
+|---|---|
+| `DateInterval::fromDays(1)` | `DateIntervalFactory::fromDays(1)`, a native `\DateInterval` |
+| `$interval->isNegative()`, `$interval->getDays()` | `$interval->invert`, `$interval->d` (without the sign) |
+| `$interval->equals()`, `toDuration()`, `toFormat()`, `toDatetimeString()`, `(string) $interval` | removed, use the native `format()` |
+| package `DateTimeInterface`, `DatetimeContract` | native `\DateTimeInterface` |
+| `$datetime->getTimezone()` gives a package `DateTimeZone` | gives a native `\DateTimeZone` |
+| `json_encode($datetime)` gives `"2026-01-31 10:11:12"` | gives the native object, with `date`, `timezone_type` and `timezone` |
+| `$datetime->jsonSerialize()` | `(string) $datetime` |
+| `toRFC7231()` writes the local time with `GMT` | converts the time to GMT |
+| a serialized date object in a cache, queue or session | cannot be unserialized, clear it before the upgrade |
+
+A date that is a direct field of a Value Object is still a `"2026-01-31 10:11:12"` string in its JSON. A
+date inside an array gets the native JSON format.
 
 ## Getting started
 

@@ -32,7 +32,7 @@ framework, an HTTP request or a template engine.
   returns a new instance on every operation rather than mutating the value in place.
 - **Web datatypes** - `Slug`, `Url` and `EmailAddress`, each validating and normalising itself.
 - **Datetime datatypes** - a mutable `DateTime` and an immutable `DateTimeImmutable` with the same
-  method set, a PSR-20 clock, `DateInterval` and `DateTimeZone`, without pulling in a datetime library.
+  method set, a PSR-20 clock, `DateIntervalFactory` and `DateTimeZone`, without pulling in a datetime library.
 - **Fiscal datatypes** - `Nif`, the Portuguese tax number, with its check digit and `NifType`.
 - **Exception vocabulary** - a typed exception per datatype under `Exceptions\Datatypes\*`, so a
   rejected value says what it rejected and why.
@@ -71,20 +71,15 @@ composer require hradigital/php-datatypes
 
 ## Datetime
 
-`DateTime` (mutable) and `DateTimeImmutable` are competing types: neither extends the other, and
-neither extends a native date class. Each one wraps a native `\DateTimeImmutable`, and both implement
-`DatetimeContract`.
-
-PHP does not let a user class implement `\DateTimeInterface`, so the wrappers are NOT one. Hand
-`toNative()` (a `\DateTimeImmutable` copy) to an API that needs the native type, and wrap a native
-value with `fromNative()`. See [src/README.md](src/README.md#datetime) for the clock and the full API.
+`DateTime` (mutable) extends the native `\DateTime`, and `DateTimeImmutable` extends the native
+`\DateTimeImmutable`. Both are a native `\DateTimeInterface`, so an instance goes straight into an API
+that needs the native type. Build one from a native value with `fromNative()`. See [src/README.md](src/README.md#datetime) for the clock and the full API.
 
 | Before (`Datetime`) | After |
 |---|---|
 | `Datetime` | `DateTimeImmutable` |
 | `new Datetime($string)` | `DateTimeImmutable::fromString($string)` |
 | `Datetime::createFromMutable($native)` | `DateTimeImmutable::fromNative($native)` |
-| pass it where a `\DateTimeInterface` is expected | pass `$datetime->toNative()` |
 
 ## Scope reference
 
