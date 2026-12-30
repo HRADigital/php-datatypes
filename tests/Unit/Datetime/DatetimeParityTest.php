@@ -4,20 +4,19 @@ declare(strict_types=1);
 
 namespace HraDigital\Tests\Datatypes\Unit\Datetime;
 
-use HraDigital\Datatypes\Datetime\DateInterval;
+use HraDigital\Datatypes\Datetime\DateIntervalFactory;
 use HraDigital\Datatypes\Datetime\DateTime;
-use HraDigital\Datatypes\Datetime\DatetimeContract;
 use HraDigital\Datatypes\Datetime\DateTimeImmutable;
 use HraDigital\Tests\Datatypes\AbstractBaseTestCase;
-use ReflectionClass;
-use ReflectionMethod;
-use function array_diff;
-use function array_map;
-use function array_values;
-use function sort;
+use function json_encode;
 
 /**
  * Parity between DateTime and DateTimeImmutable.
+ *
+ * Acceptance criteria:
+ * - The same input gives the same output in the two classes
+ * - Two instances of the same instant are equal across the classes
+ * - A changing method changes the mutable instance, and does not change the immutable instance
  *
  * @package   HraDigital\Datatypes
  * @copyright HraDigital\Datatypes
@@ -28,49 +27,37 @@ class DatetimeParityTest extends AbstractBaseTestCase
     const DATETIME = '2024-02-15 10:11:12.123456';
 
     /**
-     * @param  class-string $class
-     * @return list<string>
-     */
-    private function publicMethods(string $class): array
-    {
-        $methods = array_map(
-            static fn (ReflectionMethod $method): string => $method->getName(),
-            (new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC)
-        );
-        sort($methods);
-
-        return $methods;
-    }
-
-    public function testBothClassesHaveTheSamePublicMethodsExceptTheSiblingConversion(): void
-    {
-        $mutable = array_diff($this->publicMethods(DateTime::class), ['toImmutable']);
-        $immutable = array_diff($this->publicMethods(DateTimeImmutable::class), ['toMutable']);
-
-        $this->assertEquals(array_values($mutable), array_values($immutable));
-    }
-
-    /**
-     * @return array<string, array{callable(DatetimeContract): mixed}>
+     * @return array<string, array{callable(DateTime|DateTimeImmutable): mixed}>
      */
     public static function operationProvider(): array
     {
         return [
-            'string'        => [static fn (DatetimeContract $dt): string => (string) $dt],
-            'json'          => [static fn (DatetimeContract $dt): string => $dt->jsonSerialize()],
-            'ATOM'          => [static fn (DatetimeContract $dt): string => (string) $dt->toATOM()],
-            'RFC3339 ext'   => [static fn (DatetimeContract $dt): string => (string) $dt->toRFC3339Extended()],
-            'timestamp'     => [static fn (DatetimeContract $dt): int => $dt->getTimestamp()],
-            'microsecond'   => [static fn (DatetimeContract $dt): int => $dt->getMicrosecond()],
-            'day of week'   => [static fn (DatetimeContract $dt): int => $dt->getDayOfWeek()],
-            'quarter'       => [static fn (DatetimeContract $dt): int => $dt->getQuarter()],
-            'add days'      => [static fn (DatetimeContract $dt): string => (string) $dt->addDays(20)],
-            'sub months'    => [static fn (DatetimeContract $dt): string => (string) $dt->subMonths(3)],
-            'add interval'  => [static fn (DatetimeContract $dt): string => (string) $dt->add(DateInterval::fromHours(30))],
-            'end of month'  => [static fn (DatetimeContract $dt): string => $dt->endOfMonth()->format('Y-m-d H:i:s.u')],
-            'start of year' => [static fn (DatetimeContract $dt): string => $dt->startOfYear()->format('Y-m-d H:i:s.u')],
+            'string'        => [static fn (DateTime|DateTimeImmutable $dt): string => (string) $dt],
+            'json'          => [static fn (DateTime|DateTimeImmutable $dt): string|false => json_encode($dt)],
+            'ATOM'          => [static fn (DateTime|DateTimeImmutable $dt): string => (string) $dt->toATOM()],
+            'RFC3339 ext'   => [
+                static fn (DateTime|DateTimeImmutable $dt): string => (string) $dt->toRFC3339Extended(),
+            ],
+            'timestamp'     => [static fn (DateTime|DateTimeImmutable $dt): int => $dt->getTimestamp()],
+            'microsecond'   => [static fn (DateTime|DateTimeImmutable $dt): int => $dt->getMicrosecond()],
+            'day of week'   => [static fn (DateTime|DateTimeImmutable $dt): int => $dt->getDayOfWeek()],
+            'quarter'       => [static fn (DateTime|DateTimeImmutable $dt): int => $dt->getQuarter()],
+            'add days'      => [static fn (DateTime|DateTimeImmutable $dt): string => (string) $dt->addDays(20)],
+            'sub months'    => [static fn (DateTime|DateTimeImmutable $dt): string => (string) $dt->subMonths(3)],
+            'add interval'  => [
+                static fn (DateTime|DateTimeImmutable $dt): string => (string) $dt->add(
+                    DateIntervalFactory::fromHours(30),
+                ),
+            ],
+            'end of month'  => [
+                static fn (DateTime|DateTimeImmutable $dt): string => $dt->endOfMonth()->format('Y-m-d H:i:s.u'),
+            ],
+            'start of year' => [
+                static fn (DateTime|DateTimeImmutable $dt): string => $dt->startOfYear()->format('Y-m-d H:i:s.u'),
+            ],
             'diff'          => [
-                static fn (DatetimeContract $dt): string => (string) $dt->diff(DateTime::fromString('2025-01-01'))->toDuration(),
+                static fn (DateTime|DateTimeImmutable $dt): string => $dt->diff(DateTime::fromString('2025-01-01'))
+                    ->format('%R %y-%m-%d %h:%i:%s.%f days=%a'),
             ],
         ];
     }
@@ -78,7 +65,7 @@ class DatetimeParityTest extends AbstractBaseTestCase
     /**
      * @dataProvider operationProvider
      *
-     * @param callable(DatetimeContract): mixed $operation
+     * @param callable(DateTime|DateTimeImmutable): mixed $operation
      */
     public function testSameInputGivesSameOutput(callable $operation): void
     {

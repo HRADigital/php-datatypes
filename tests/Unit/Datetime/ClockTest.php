@@ -16,6 +16,14 @@ use Psr\Clock\ClockInterface;
 /**
  * Clock's Unit testing.
  *
+ * Acceptance criteria:
+ * - SystemClock and FrozenClock are PSR-20 clocks
+ * - SystemClock reads the system time
+ * - FrozenClock always gives the same instant
+ * - Clock reads the system time by default
+ * - Clock gives the instant of the clock that is set, and the two datetime classes read it
+ * - reset() goes back to the system time
+ *
  * @package   HraDigital\Datatypes
  * @copyright HraDigital\Datatypes
  * @license   MPL-2.0

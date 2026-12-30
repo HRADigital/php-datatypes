@@ -12,12 +12,13 @@ declare(strict_types=1);
 
 namespace HraDigital\Datatypes\Datetime;
 
+use DateTimeZone as NativeDateTimeZone;
+
 /**
  * DateTimeZone utility class.
  *
- * Extends the native class: DateTime and DateTimeImmutable hand a timezone they receive to the
- * native \DateTimeImmutable they hold, so it has to BE a \DateTimeZone. A standalone class of the
- * same name would only shadow the native one, and blow up the moment it reached the native object.
+ * Extends the native class, so it goes where DateTime and DateTimeImmutable accept a \DateTimeZone.
+ * Their `getTimezone()` returns the native type.
  *
  * @package   HraDigital\Datatypes
  * @copyright HraDigital\Datatypes
@@ -26,7 +27,7 @@ namespace HraDigital\Datatypes\Datetime;
  * @link      http://php.net/manual/en/timezones.php
  * @link      https://timezonedb.com/download
  */
-class DateTimeZone extends \DateTimeZone
+class DateTimeZone extends NativeDateTimeZone
 {
     /**
      * Whether both instances are the very same timezone.
@@ -34,7 +35,7 @@ class DateTimeZone extends \DateTimeZone
      * Compares the name, not the offset: 2 zones with the same offset today can follow
      * different daylight saving rules.
      */
-    public function equals(self $other): bool
+    public function equals(NativeDateTimeZone $other): bool
     {
         return $this->getName() === $other->getName();
     }

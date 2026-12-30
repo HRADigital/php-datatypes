@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace HraDigital\Tests\Datatypes\Unit\Datetime;
 
-use HraDigital\Datatypes\Datetime\DateInterval;
+use DateTime as NativeDateTime;
+use HraDigital\Datatypes\Datetime\DateIntervalFactory;
 use HraDigital\Datatypes\Datetime\DateTime;
 use HraDigital\Datatypes\Datetime\DateTimeImmutable;
 use HraDigital\Datatypes\Datetime\DateTimeZone;
@@ -12,24 +13,35 @@ use HraDigital\Datatypes\Datetime\DateTimeZone;
 /**
  * DateTime's Unit testing.
  *
+ * Acceptance criteria:
+ * - Each changing method changes and returns the same instance
+ * - toNative() shares no state with the instance
+ * - fromNative() shares no state with the native instance
+ * - toImmutable() returns a DateTimeImmutable that shares no state with the instance
+ *
  * @package   HraDigital\Datatypes
  * @copyright HraDigital\Datatypes
  * @license   MPL-2.0
  */
-class DateTimeTest extends AbstractDatetimeContractTestCase
+class DateTimeTest extends AbstractDatetimeTestCase
 {
     protected function datetimeClass(): string
     {
         return DateTime::class;
     }
 
+    protected function nativeClass(): string
+    {
+        return NativeDateTime::class;
+    }
+
     public function testChangingMethodsChangeAndReturnTheSameInstance(): void
     {
         $dt = DateTime::fromString('2024-02-15 10:11:12');
 
-        $this->assertSame($dt, $dt->add(DateInterval::fromDays(1)));
+        $this->assertSame($dt, $dt->add(DateIntervalFactory::fromDays(1)));
         $this->assertEquals('2024-02-16 10:11:12', (string) $dt);
-        $this->assertSame($dt, $dt->sub(DateInterval::fromHours(1)));
+        $this->assertSame($dt, $dt->sub(DateIntervalFactory::fromHours(1)));
         $this->assertEquals('2024-02-16 09:11:12', (string) $dt);
         $this->assertSame($dt, $dt->addSeconds(1));
         $this->assertSame($dt, $dt->addMinutes(1));
@@ -61,13 +73,24 @@ class DateTimeTest extends AbstractDatetimeContractTestCase
         $this->assertEquals('Asia/Tokyo', $dt->getTimezone()->getName());
     }
 
-    public function testToNativeDoesNotExposeTheWrappedValue(): void
+    public function testToNativeSharesNoState(): void
     {
         $dt = DateTime::fromString(self::DATETIME);
 
         $native = $dt->toNative();
         $dt->addDays(1);
 
+        $this->assertEquals(self::DATETIME, $native->format('Y-m-d H:i:s'));
+    }
+
+    public function testFromNativeSharesNoState(): void
+    {
+        $native = new NativeDateTime(self::DATETIME);
+
+        $dt = DateTime::fromNative($native);
+        $dt->addDays(1);
+
+        $this->assertEquals('2021-05-07 10:11:12', (string) $dt);
         $this->assertEquals(self::DATETIME, $native->format('Y-m-d H:i:s'));
     }
 

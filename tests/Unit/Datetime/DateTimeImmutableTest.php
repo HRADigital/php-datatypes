@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace HraDigital\Tests\Datatypes\Unit\Datetime;
 
-use HraDigital\Datatypes\Datetime\DateInterval;
+use DateTimeImmutable as NativeDateTimeImmutable;
+use HraDigital\Datatypes\Datetime\DateIntervalFactory;
 use HraDigital\Datatypes\Datetime\DateTime;
 use HraDigital\Datatypes\Datetime\DateTimeImmutable;
 use HraDigital\Datatypes\Datetime\DateTimeZone;
@@ -12,15 +13,24 @@ use HraDigital\Datatypes\Datetime\DateTimeZone;
 /**
  * DateTimeImmutable's Unit testing.
  *
+ * Acceptance criteria:
+ * - Each changing method returns a new instance, and does not change the original
+ * - toMutable() returns a DateTime that shares no state with the instance
+ *
  * @package   HraDigital\Datatypes
  * @copyright HraDigital\Datatypes
  * @license   MPL-2.0
  */
-class DateTimeImmutableTest extends AbstractDatetimeContractTestCase
+class DateTimeImmutableTest extends AbstractDatetimeTestCase
 {
     protected function datetimeClass(): string
     {
         return DateTimeImmutable::class;
+    }
+
+    protected function nativeClass(): string
+    {
+        return NativeDateTimeImmutable::class;
     }
 
     public function testChangingMethodsReturnANewInstance(): void
@@ -28,8 +38,8 @@ class DateTimeImmutableTest extends AbstractDatetimeContractTestCase
         $original = DateTimeImmutable::fromString(self::DATETIME);
 
         $changed = [
-            $original->add(DateInterval::fromDays(1)),
-            $original->sub(DateInterval::fromDays(1)),
+            $original->add(DateIntervalFactory::fromDays(1)),
+            $original->sub(DateIntervalFactory::fromDays(1)),
             $original->addSeconds(1),
             $original->addMinutes(1),
             $original->addHours(1),
